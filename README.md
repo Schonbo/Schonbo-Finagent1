@@ -186,26 +186,26 @@ finagent/
 ├── index.html           # 前端：三栏布局 + 流程时间线 + 流式渲染 + 面板折叠
 ├── requirements.txt     # 依赖
 ├── config.example.json  # 配置模板（不含密钥）
-├── config.json          # 你的配置（含密钥，已被 .gitignore 忽略，不要外传）
-├── sample_data/         # 演示数据 + 100 道带答案的测试题（QA.md 30 道 + QA2.md 70 道）
+├── config.json          # 你的配置（需自己创建，含密钥，已被 .gitignore 忽略，不要外传）
+├── sample_data/         # 你的数据
 └── outputs/             # 图表输出目录（自动创建）
 ```
 
 ### 开发与自检文件（使用者可忽略）
 
 ```
-├── test_metrix.py           # 工具箱自检（含统计结论正确性断言）
-├── test_tools.py            # 工具调用循环（桩 LLM，不消耗 API）
-├── test_loop.py             # 代码执行闭环（桩 LLM）
-├── test_http.py             # HTTP 层安全（静态泄露、密钥掩码、Host/Origin、并发）
-├── e2e_smoke.py             # 端到端冒烟（两种协议 + 流式端点）
-├── sample_data/generate.py  # 演示数据生成脚本（固定种子，可复现）
-├── sample_data/QA.md        # 30 道从易到难的测试题（每题一个可复制代码块，已定稿）
-├── sample_data/QA2.md       # 70 道补充题（Q31–Q100，覆盖其余工具能力、错误处理与误用陷阱）
-├── sample_data/verify_answers.py  # 自动复核 100 题标准答案（全部通过时退出码为 0）
+├── test_development/test_metrix.py           # 工具箱自检（含统计结论正确性断言）
+├── test_development/test_tools.py            # 工具调用循环（桩 LLM，不消耗 API）
+├── test_development/test_loop.py             # 代码执行闭环（桩 LLM）
+├── test_development/test_http.py             # HTTP 层安全（静态泄露、密钥掩码、Host/Origin、并发）
+├── test_development/e2e_smoke.py             # 端到端冒烟（两种协议 + 流式端点）
+├── test_development/test_sample_data/generate.py  # 演示数据生成脚本（固定种子，可复现）
+├── test_development/test_sample_data/QA.md        # 30 道从易到难的测试题（每题一个可复制代码块，已定稿）
+├── test_development/test_sample_data/QA2.md       # 70 道补充题（Q31–Q100，覆盖其余工具能力、错误处理与误用陷阱）
+├── test_development/test_sample_data/verify_answers.py  # 自动复核 100 题标准答案（全部通过时退出码为 0）
 ├── TESTQA.md                # 100 题基准：A（问题+标准答案）/ C（本项目作答+评分）/ B（其他 harness 作答+评分）
-├── answers-1.txt            # B 部分 · Trae 作答原文（去题号后并入 TESTQA.md）
-├── answers-2.txt            # B 部分 · DeepSeek Harness 作答原文
+├── test_development/test_sample_data/answers-1.txt            # B 部分 · Trae 作答原文（去题号后并入 TESTQA.md）
+├── test_development/test_sample_data/answers-2.txt            # B 部分 · DeepSeek Harness 作答原文
 └── 测试题设计说明.md         # 100 题设计逻辑（难度 L1–L9、能力维度、效果不好的原因分析）
 ```
 
@@ -213,7 +213,7 @@ finagent/
 
 ## 七、演示数据与 100 道测试题
 
-`sample_data/` 下的数据都由 `generate.py` 按明确的数据生成过程产生（固定随机种子，结果可复现），
+`test_development/test_sample_data/` 下的数据都由 `generate.py` 按明确的数据生成过程产生（固定随机种子，结果可复现），
 因此每道题的标准答案是**已知的**，不是事后从数据里猜的。
 
 `sample_data/QA.md` 里有 30 道从易到难的题目（L1 基础 → L6 高级）；`sample_data/QA2.md`
@@ -250,9 +250,9 @@ GARCH 预测与风险口径、面板与季节分解，以及一批**错误处理
 重新生成数据，或只读核对现有数据是否与生成逻辑一致（`sales.csv` 是固定演示文件，不在生成范围内）：
 
 ```bash
-python sample_data/generate.py                 # 就地重写 sample_data/ 下的 CSV
-python sample_data/generate.py --check         # 只读：核对现有 CSV 与生成逻辑是否一致
-python sample_data/generate.py --out /tmp/x    # 写到别的目录对比（不动原数据）
+python test_development/test_sample_data/generate.py                 # 就地重写 sample_data/ 下的 CSV
+python test_development/test_sample_data/generate.py --check         # 只读：核对现有 CSV 与生成逻辑是否一致
+python test_development/test_sample_data/generate.py --out /tmp/x    # 写到别的目录对比（不动原数据）
 ```
 
 > `prices_pair.csv` 与 `causal_pair.csv` 的样本头（`stock_a` 首两个价格相同、
@@ -317,14 +317,14 @@ python sample_data/generate.py --out /tmp/x    # 写到别的目录对比（不�
 ## 九、自检
 
 ```bash
-python test_metrix.py                 # 工具箱（含统计结论正确性断言）
-python test_tools.py                  # 工具调用循环
-python test_loop.py                   # 代码执行闭环
-python test_http.py                   # HTTP 层安全
-python e2e_smoke.py                   # 端到端冒烟（不消耗 API）
-python sample_data/verify_answers.py  # 复核 100 题标准答案（QA.md 30 + QA2.md 70）
-python sample_data/verify_answers.py --qa2 --only 83   # 只看某一题，便于排错
-python sample_data/generate.py --check                 # 只读核对数据是否被改动
+python test_development/test_metrix.py                 # 工具箱（含统计结论正确性断言）
+python test_development/test_tools.py                  # 工具调用循环
+python test_development/test_loop.py                   # 代码执行闭环
+python test_development/test_http.py                   # HTTP 层安全
+python test_development/e2e_smoke.py                   # 端到端冒烟（不消耗 API）
+python test_development/test_sample_data/verify_answers.py  # 复核 100 题标准答案（QA.md 30 + QA2.md 70）
+python test_development/test_sample_data/verify_answers.py --qa2 --only 83   # 只看某一题，便于排错
+python test_development/test_sample_data/generate.py --check                 # 只读核对数据是否被改动
 ```
 
 全部以退出码 0 结束即视为通过。`verify_answers.py` 通过时会打印
