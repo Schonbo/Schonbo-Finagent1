@@ -204,8 +204,8 @@ finagent/
 ├── test_development/test_sample_data/QA2.md       # 70 道补充题（Q31–Q100，覆盖其余工具能力、错误处理与误用陷阱）
 ├── test_development/test_sample_data/verify_answers.py  # 自动复核 100 题标准答案（全部通过时退出码为 0）
 ├── TESTQA.md                # 100 题基准：A（问题+标准答案）/ C（本项目作答+评分）/ B（其他 harness 作答+评分）
-├── test_development/test_sample_data/answers-1.txt            # B 部分 · Trae 作答原文（去题号后并入 TESTQA.md）
-├── test_development/test_sample_data/answers-2.txt            # B 部分 · DeepSeek Harness 作答原文
+├── test_development/answers-1.txt            # B 部分 · Trae 作答原文（去题号后并入 TESTQA.md）
+├── test_development/answers-2.txt            # B 部分 · DeepSeek Harness 作答原文
 └── 测试题设计说明.md         # 100 题设计逻辑（难度 L1–L9、能力维度、效果不好的原因分析）
 ```
 
