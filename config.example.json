@@ -1,0 +1,8 @@
+{
+  "provider": "ollama",
+  "model": "gemma4:e4b",
+  "models": ["gemma4:e4b"],
+  "api_base": "http://localhost:11434",
+  "api_key": "",
+  "temperature": 0.2
+}

@@ -1,0 +1,919 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>finagent · 金融计量分析助手</title>
+<style>
+  :root {
+    --bg:#f7f2e8; --panel:#fffdf8; --panel-2:#fdf8ee; --line:#e8dcc4; --line-soft:#f0e7d4;
+    --text:#3a3126; --sub:#8b7f6b; --muted:#a89c87;
+    --pri:#c96442; --pri-dark:#a84e30; --pri-soft:#f7e3d8;
+    --ok:#3f7d52; --ok-soft:#e6f2ea; --fail:#b8443c; --fail-soft:#fbe9e7;
+    --warn:#b07d2b; --warn-soft:#fdf2dc; --info:#3f6f8f; --info-soft:#e8f1f7;
+    --code:#2f2a24; --radius:12px;
+    --shadow:0 1px 2px rgba(90,70,40,.06), 0 4px 16px rgba(90,70,40,.06);
+  }
+  * { box-sizing:border-box; }
+  html,body { height:100%; }
+  body { margin:0; display:flex; flex-direction:column; background:var(--bg); color:var(--text);
+         font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+         -webkit-font-smoothing:antialiased; }
+
+  /* ================= header ================= */
+  header { display:flex; align-items:center; gap:10px; padding:10px 18px; background:var(--panel);
+           border-bottom:1px solid var(--line); box-shadow:0 1px 0 rgba(90,70,40,.03); z-index:5; }
+  .brand { display:flex; align-items:center; gap:9px; margin-right:auto; min-width:0; }
+  .logo { width:28px; height:28px; border-radius:9px; flex:0 0 auto;
+          background:linear-gradient(140deg,var(--pri),var(--pri-dark)); color:#fff;
+          display:grid; place-items:center; font-size:15px; font-weight:700;
+          box-shadow:0 2px 6px rgba(201,100,66,.35); }
+  .brand-txt { display:flex; flex-direction:column; line-height:1.15; min-width:0; }
+  .brand-name { font-weight:700; font-size:15px; letter-spacing:.2px; color:var(--pri-dark); }
+  .brand-sub { font-size:11px; color:var(--muted); letter-spacing:.3px; }
+
+  .chip { display:flex; align-items:center; gap:6px; max-width:34vw; padding:6px 13px;
+          border:1px solid var(--line); border-radius:20px; background:var(--panel);
+          cursor:pointer; color:var(--sub); font:inherit; font-size:13px;
+          overflow:hidden; text-overflow:ellipsis; white-space:nowrap; transition:.16s; }
+  .chip:hover { border-color:var(--pri); color:var(--pri); background:var(--pri-soft); }
+  .chip #dirLabel { overflow:hidden; text-overflow:ellipsis; }
+  .icon { border:1px solid var(--line); background:var(--panel); width:34px; height:34px; border-radius:50%;
+          cursor:pointer; font-size:15px; color:var(--text); display:grid; place-items:center; transition:.16s; }
+  .icon:hover { border-color:var(--pri); color:var(--pri); background:var(--pri-soft); transform:translateY(-1px); }
+  .icon:active { transform:translateY(0); }
+
+  /* ================= layout ================= */
+  main { flex:1; display:flex; min-height:0; gap:0; }
+
+  /* ---------- left: chat ---------- */
+  #chatWrap { flex:1.5; display:flex; flex-direction:column; min-width:0; background:var(--bg); }
+  #chat { flex:1; overflow-y:auto; padding:22px 24px; display:flex; flex-direction:column; gap:14px; scroll-behavior:smooth; }
+  .hint { color:var(--sub); text-align:center; margin:auto; max-width:540px; line-height:1.95; font-size:13.5px; }
+  .hint b { color:var(--pri-dark); }
+  .hint code { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:1px 6px;
+               font-size:12px; color:var(--pri-dark); }
+
+  .msg { max-width:84%; padding:11px 15px; border-radius:14px; white-space:pre-wrap; word-break:break-word;
+         font-size:13.8px; box-shadow:var(--shadow); animation:pop .18s ease-out; }
+  @keyframes pop { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:none; } }
+  .user { align-self:flex-end; background:linear-gradient(135deg,var(--pri),var(--pri-dark)); color:#fff;
+          border-bottom-right-radius:3px; }
+  .assistant { align-self:flex-start; background:var(--panel); border:1px solid var(--line);
+               border-bottom-left-radius:3px; }
+  .msg img { max-width:100%; border-radius:9px; margin:8px 0; border:1px solid var(--line); display:block; }
+  .msg img.img-broken { min-height:40px; background:var(--fail-soft); border:1px dashed var(--fail); }
+  .msg.err { border-color:var(--fail); background:var(--fail-soft); color:var(--fail); }
+  /* 流式光标 */
+  .caret::after { content:"▌"; color:var(--pri); animation:blink 1s steps(2,start) infinite; margin-left:1px; }
+  @keyframes blink { 50% { opacity:0; } }
+  .msg .stream-note { display:block; margin-top:6px; font-size:11.5px; color:var(--muted); }
+
+  #inputBar { display:flex; gap:9px; padding:12px 18px 14px; background:var(--panel);
+              border-top:1px solid var(--line); align-items:flex-end; }
+  textarea { flex:1; resize:none; padding:11px 13px; border:1px solid var(--line); border-radius:11px;
+             outline:none; font:inherit; max-height:150px; background:var(--panel); color:var(--text);
+             transition:.16s; line-height:1.55; }
+  textarea:focus { border-color:var(--pri); box-shadow:0 0 0 3px var(--pri-soft); }
+  button { font:inherit; }
+  #send { padding:11px 24px; border:none; border-radius:11px; background:var(--pri); color:#fff;
+          cursor:pointer; font-weight:600; transition:.16s; }
+  #send:hover:not(:disabled) { background:var(--pri-dark); }
+  #send:disabled { opacity:.45; cursor:not-allowed; }
+  #stop { padding:11px 15px; border:1px solid var(--fail); border-radius:11px; background:var(--panel);
+          color:var(--fail); cursor:pointer; }
+
+  /* ---------- right: panels ---------- */
+  #right { width:40%; min-width:360px; display:flex; flex-direction:column; border-left:1px solid var(--line);
+           background:var(--panel); min-height:0; }
+  /* 分栏权重用类而非 ID，保证 .collapsed 的折叠样式能覆盖 */
+  .flow-wrap    { flex:0 1 auto; max-height:46%; }
+  .flow-wrap .panel-body { max-height:32vh; }
+  .code-wrap    { flex:1 1 40%; min-height:90px; }
+  .out-wrap     { flex:1 1 40%; min-height:90px; }
+  #panelTools { flex:0 0 auto; display:flex; align-items:center; gap:8px; padding:5px 12px;
+                background:var(--panel-2); border-bottom:1px solid var(--line); }
+  #panelTools .pt-label { font-size:11px; color:var(--muted); letter-spacing:.4px; }
+  #panelTools .mini { padding:2px 10px; font-size:11px; border:1px solid var(--line); border-radius:20px;
+                      background:var(--panel); color:var(--sub); cursor:pointer; transition:.15s; }
+  #panelTools .mini:hover { border-color:var(--pri); color:var(--pri); background:var(--pri-soft); }
+  #panelTools .pt-hint { margin-left:auto; font-size:10.5px; color:var(--muted); }
+  /* 独占：双击标题让某个面板占满右栏 */
+  .panel.focus { flex:1 1 auto !important; max-height:none !important; }
+  .panel.focus .panel-body { max-height:none !important; }
+  .panel { display:flex; flex-direction:column; min-height:0; border-bottom:1px solid var(--line); }
+  .panel:last-child { border-bottom:none; }
+  /* 折叠：收起面板主体，剩余面板自动撑开 */
+  .panel.collapsed { flex:0 0 auto !important; max-height:none !important; }
+  .panel.collapsed .panel-body { display:none; }
+
+  .panel-head { display:flex; align-items:center; gap:8px; padding:9px 15px; font-size:12.5px; font-weight:600;
+                background:var(--panel-2); border-bottom:1px solid var(--line-soft); color:var(--pri-dark);
+                cursor:pointer; user-select:none; }
+  .panel-head:hover { background:var(--pri-soft); }
+  .panel-head .caret-ico { font-size:10px; color:var(--muted); transition:transform .18s; display:inline-block; }
+  .panel.collapsed .caret-ico { transform:rotate(-90deg); }
+  .panel-head .cnt { margin-left:auto; font-size:11.5px; color:var(--sub); font-weight:400; }
+  .panel-body { flex:1; overflow-y:auto; padding:11px 15px; }
+  .panel-empty { color:var(--muted); text-align:center; margin-top:34px; font-size:12.5px; line-height:1.8; }
+
+  /* ---------- flow timeline ---------- */
+  .flow-phase { display:flex; gap:9px; padding:7px 2px; position:relative; }
+  .flow-phase + .flow-phase { border-top:1px dashed var(--line-soft); }
+  .flow-dot { flex:0 0 auto; width:19px; height:19px; border-radius:50%; display:grid; place-items:center;
+              font-size:10px; margin-top:2px; background:var(--line-soft); color:var(--muted); }
+  .flow-phase.done .flow-dot { background:var(--ok-soft); color:var(--ok); }
+  .flow-phase.active .flow-dot { background:var(--pri-soft); color:var(--pri); }
+  .flow-phase.active .flow-dot::after { content:""; position:absolute; width:19px; height:19px; border-radius:50%;
+              border:2px solid var(--pri); opacity:.5; animation:ring 1.2s ease-out infinite; }
+  @keyframes ring { 0% { transform:scale(.9); opacity:.6; } 100% { transform:scale(1.7); opacity:0; } }
+  .flow-body { min-width:0; flex:1; }
+  .flow-title { font-size:12.8px; font-weight:600; }
+  .flow-phase.done .flow-title { color:var(--ok); }
+  .flow-phase.active .flow-title { color:var(--pri-dark); }
+  .flow-detail { font-size:11.8px; color:var(--sub); margin-top:2px; overflow-wrap:anywhere; }
+  .flow-extra { margin-top:6px; font-size:11.8px; color:var(--text); background:var(--panel-2);
+                border:1px solid var(--line-soft); border-radius:8px; padding:7px 9px; }
+  .flow-extra ol, .flow-extra ul { margin:4px 0 0; padding-left:18px; }
+  .flow-extra li { margin:2px 0; }
+  .tag { display:inline-block; padding:1px 7px; border-radius:20px; font-size:10.5px; font-weight:600;
+         background:var(--info-soft); color:var(--info); }
+  .tag.ok { background:var(--ok-soft); color:var(--ok); }
+  .tag.fail { background:var(--fail-soft); color:var(--fail); }
+  .tag.warn { background:var(--warn-soft); color:var(--warn); }
+  .tag.mut { background:var(--line-soft); color:var(--sub); }
+
+  /* ---------- steps ---------- */
+  .step-block { margin-bottom:11px; border:1px solid var(--line-soft); border-radius:10px; overflow:hidden;
+                background:var(--panel); }
+  .step-head { display:flex; align-items:center; gap:7px; padding:6px 10px; font-size:11.8px; font-weight:600;
+               background:var(--panel-2); border-bottom:1px solid var(--line-soft); color:var(--sub);
+               cursor:pointer; }
+  .step-head:hover { color:var(--pri-dark); }
+  .step-head .tm { margin-left:auto; font-weight:400; color:var(--muted); font-size:11px; }
+  .step-code, .step-out { margin:0; padding:9px 11px; font:11.8px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+                          white-space:pre-wrap; overflow-wrap:anywhere; background:var(--code); color:#e8e2d6; }
+  .step-out { background:#fbf7ee; color:#3a3126; border-top:1px solid var(--line-soft); }
+  .ok { color:var(--ok); } .fail { color:var(--fail); }
+  .step-block.folded .step-code, .step-block.folded .step-out { display:none; }
+
+  /* ---------- modals ---------- */
+  .modal { position:fixed; inset:0; background:rgba(58,49,38,.42); display:grid; place-items:center; z-index:50;
+           backdrop-filter:blur(2px); }
+  .modal.hidden { display:none; }
+  .box { background:var(--panel); border-radius:16px; padding:22px 24px; width:min(580px,92vw);
+         max-height:86vh; display:flex; flex-direction:column; gap:12px; box-shadow:0 20px 60px rgba(60,45,25,.25); }
+  .box h3 { margin:0 0 2px; font-size:15px; color:var(--pri-dark); }
+  .box label { display:flex; flex-direction:column; gap:5px; font-size:12.5px; color:var(--sub); }
+  .box input, .box select { padding:9px 11px; border:1px solid var(--line); border-radius:9px; font:inherit;
+                            background:var(--panel); color:var(--text); outline:none; }
+  .box input:focus, .box select:focus { border-color:var(--pri); }
+  .row { display:flex; gap:8px; align-items:center; }
+  .row.end { justify-content:flex-end; margin-top:4px; }
+  .row button { padding:8px 14px; border:1px solid var(--line); border-radius:9px; background:var(--panel);
+                cursor:pointer; color:var(--text); }
+  .row button:hover { border-color:var(--pri); color:var(--pri); }
+  .row button.primary { background:var(--pri); color:#fff; border-color:var(--pri); font-weight:600; }
+  .row button.primary:hover { background:var(--pri-dark); }
+  .dirlist { flex:1; overflow-y:auto; max-height:44vh; border:1px solid var(--line-soft); border-radius:10px; padding:6px; }
+  .dir { padding:7px 10px; border-radius:7px; cursor:pointer; font-size:13px; }
+  .dir:hover { background:var(--pri-soft); color:var(--pri-dark); }
+  .models { display:flex; flex-wrap:wrap; gap:6px 14px; padding:6px 2px; }
+  .mrow { flex-direction:row !important; align-items:center; gap:6px !important; font-size:13px; color:var(--text); }
+
+  @media (max-width:900px) {
+    main { flex-direction:column; }
+    #right { width:auto; min-width:0; border-left:none; border-top:1px solid var(--line); }
+    .flow-wrap { max-height:none; }
+    .flow-wrap .panel-body { max-height:30vh; }
+    .chip { max-width:38vw; }
+    .brand-sub { display:none; }
+    .msg { max-width:92%; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo">F</div>
+    <div class="brand-txt">
+      <span class="brand-name">finagent</span>
+      <span class="brand-sub">金融计量分析助手 · 规划 → 执行 → 反思 → 验证</span>
+    </div>
+  </div>
+  <button id="dirBtn" class="chip" title="选择工作文件夹">📁 <span id="dirLabel">未选择（默认程序目录）</span></button>
+  <button id="newBtn" class="icon" title="开启新对话">✨</button>
+  <button id="cfgBtn" class="icon" title="模型设置">⚙</button>
+</header>
+
+<main>
+  <!-- 左：对话 -->
+  <div id="chatWrap">
+    <div id="chat">
+      <div class="hint">
+        选择一个工作文件夹，然后用自然语言提问。<br>
+        示例：<code>读取 sample_data/sales.csv，对 revenue 做描述统计并画时序图</code><br>
+        右侧会实时显示<b>分析流程</b>、每一步的<b>代码/工具调用</b>与<b>运行结果</b>。
+      </div>
+    </div>
+    <div id="inputBar">
+      <textarea id="input" rows="1" placeholder="输入问题，Enter 发送，Shift+Enter 换行"></textarea>
+      <button id="send">发送</button>
+      <button id="stop" title="中断当前请求" hidden>⏹ 中断</button>
+    </div>
+  </div>
+
+  <!-- 右：流程 / 代码 / 结果（三个面板均可独立折叠，双击标题可独占） -->
+  <div id="right">
+    <div id="panelTools">
+      <span class="pt-label">右侧面板</span>
+      <button class="mini" id="foldAll" title="一键折叠或展开三个面板">⇕ 全部折叠</button>
+      <span class="pt-hint">点标题折叠 · 双击独占</span>
+    </div>
+    <div class="panel flow-wrap" id="flowPanelWrap">
+      <div class="panel-head" data-toggle="flowPanelWrap">
+        <span class="caret-ico">▾</span> 🧠 分析流程
+        <span class="cnt" id="flowCnt">待开始</span>
+      </div>
+      <div class="panel-body" id="flowPanel">
+        <div class="panel-empty">发送问题后，这里显示「规划 → 执行 → 反思 → 再规划 → 验证 → 输出」的实时进度</div>
+      </div>
+    </div>
+
+    <div class="panel code-wrap" id="codePanelWrap">
+      <div class="panel-head" data-toggle="codePanelWrap">
+        <span class="caret-ico">▾</span> 🧾 代码 / 工具调用
+        <span class="cnt" id="codeCnt"></span>
+      </div>
+      <div class="panel-body" id="codePanel">
+        <div class="panel-empty">暂无代码，发送问题后这里显示每一步的代码或工具调用</div>
+      </div>
+    </div>
+
+    <div class="panel out-wrap" id="outPanelWrap">
+      <div class="panel-head" data-toggle="outPanelWrap">
+        <span class="caret-ico">▾</span> 📊 运行结果
+        <span class="cnt" id="outCnt"></span>
+      </div>
+      <div class="panel-body" id="outPanel">
+        <div class="panel-empty">暂无结果，执行输出与图表会显示在这里</div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div id="dirModal" class="modal hidden">
+  <div class="box">
+    <h3>选择工作文件夹</h3>
+    <div class="row">
+      <button id="upBtn">↑ 上一级</button>
+      <input id="pathInput" placeholder="或直接输入绝对路径，如 D:\data 或 /Users/me/data">
+      <button id="goBtn">前往</button>
+    </div>
+    <div id="dirList" class="dirlist"></div>
+    <div class="row end">
+      <button id="dirCancel">取消</button>
+      <button id="dirOk" class="primary">使用此文件夹</button>
+    </div>
+  </div>
+</div>
+
+<div id="cfgModal" class="modal hidden">
+  <div class="box">
+    <h3>模型设置</h3>
+    <label>提供方
+      <select id="provider">
+        <option value="ollama">本地 Ollama</option>
+        <option value="online">在线 API（OpenAI 兼容）</option>
+      </select>
+    </label>
+    <div id="localFields">
+      <label>本地模型（可勾选多个）
+        <div id="modelList" class="models"></div>
+      </label>
+      <div class="row">
+        <input id="newModel" placeholder="手动添加模型名，如 qwen3.8:27b">
+        <button id="addModel">添加</button>
+      </div>
+      <label>当前使用<select id="activeModel"></select></label>
+    </div>
+    <label id="onlineModelRow">模型<input id="model" placeholder="deepseek-chat"></label>
+    <label>API Base<input id="apiBase" placeholder="http://localhost:11434"></label>
+    <label id="keyRow">API Key<input id="apiKey" type="password" placeholder="留空 = 不修改已保存的密钥" autocomplete="off"></label>
+    <div class="row" id="keyHintRow" style="font-size:12px;color:var(--sub)">
+      <span id="keyHint">未设置密钥</span>
+      <button id="clearKey" type="button">清除密钥</button>
+    </div>
+    <label>温度（0~2，越低越稳定）<input id="temperature" type="number" min="0" max="2" step="0.1" placeholder="0.2"></label>
+    <div class="row end">
+      <button id="cfgCancel">取消</button>
+      <button id="cfgSave" class="primary">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g,
+  c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const newSid = () => (crypto.randomUUID ? crypto.randomUUID() : "s" + Date.now() + Math.random().toString(16).slice(2));
+
+/* 会话与目录持久化（键名统一为 finagent_*，并兼容旧的 mh_* 键） */
+let sid = localStorage.getItem("finagent_sid") || localStorage.getItem("mh_sid");
+if (!sid) { sid = newSid(); localStorage.setItem("finagent_sid", sid); }
+let dir = localStorage.getItem("finagent_dir") || localStorage.getItem("mh_dir") || "";
+let busy = false, browsePath = "";
+let abortCtl = null;
+
+const IMG_OK = /^outputs\/[\w.\-]+\.png$/i;
+
+/* 只认 outputs/xxx.png 这种受控路径，避免把任意文本当图片地址注入 */
+function imgTag(src, label) {
+  // alt/title 里放文件名，加载失败时用 alt 文本兜底（不放内联脚本，避免引号拼接问题）
+  return `<img src="/api/img?dir=${encodeURIComponent(dir)}&name=${encodeURIComponent(src)}"
+     alt="图片：${esc(label)}" title="${esc(label)}" loading="lazy"
+     onerror="this.classList.add('img-broken')">`;
+}
+
+/* 把纯文本转义后渲染；命中的 IMG: 行与 JSON 里的 "file": "outputs/x.png" 替换成图片 */
+function imgHtml(text) {
+  let html = esc(text);
+  html = html.replace(/(?:^|\n)IMG:\s*([^\s<"]+\.png)/g, (m, p) => "\n" + (IMG_OK.test(p) ? imgTag(p, p) : esc(p)));
+  html = html.replace(/&quot;file&quot;\s*:\s*&quot;([^\s<"]+\.png)&quot;/g,
+    (m, p) => (IMG_OK.test(p) ? imgTag(p, p) : m));
+  return html;
+}
+
+async function api(url, opt, timeoutMs = 360000) {
+  const ctl = new AbortController();
+  abortCtl = ctl;
+  const timer = setTimeout(() => ctl.abort(), timeoutMs);
+  try {
+    const r = await fetch(url, { ...(opt || {}), signal: ctl.signal });
+    const raw = await r.text();
+    let d = {};
+    try { d = raw ? JSON.parse(raw) : {}; } catch (e) { d = { error: "服务端返回了非 JSON 内容：" + raw.slice(0, 120) }; }
+    if (!r.ok) throw new Error(d.error || ("HTTP " + r.status));
+    return d;
+  } catch (e) {
+    if (e.name === "AbortError") throw new Error("请求超时或已取消（可点「⏹ 中断」后重试）");
+    throw e;
+  } finally {
+    clearTimeout(timer);
+    abortCtl = null;
+  }
+}
+
+/* ---------- 面板折叠 ---------- */
+/* 三个面板都可独立折叠/展开；折叠状态用 localStorage 记忆，刷新后保持 */
+const COLLAPSE_KEY = "finagent_collapsed";
+function collapsedSet() {
+  try { return new Set(JSON.parse(localStorage.getItem(COLLAPSE_KEY) || "[]")); }
+  catch (e) { return new Set(); }
+}
+function rememberCollapse(id, collapsed) {
+  const set = collapsedSet();
+  collapsed ? set.add(id) : set.delete(id);
+  localStorage.setItem(COLLAPSE_KEY, JSON.stringify([...set]));
+}
+const PANELS = ["flowPanelWrap", "codePanelWrap", "outPanelWrap"];
+function isCollapsed(id) { return document.getElementById(id).classList.contains("collapsed"); }
+function setCollapsed(id, v) {
+  const p = document.getElementById(id);
+  p.classList.toggle("collapsed", v);
+  if (v) p.classList.remove("focus");
+  rememberCollapse(id, v);
+}
+function syncFoldBtn() {
+  const all = PANELS.every(isCollapsed);
+  const btn = $("#foldAll");
+  if (btn) btn.textContent = all ? "⇕ 全部展开" : "⇕ 全部折叠";
+}
+document.querySelectorAll(".panel-head[data-toggle]").forEach(head => {
+  const id = head.dataset.toggle;
+  const p = document.getElementById(id);
+  if (collapsedSet().has(id)) p.classList.add("collapsed");
+  // 单击：折叠/展开
+  head.onclick = () => { setCollapsed(id, !isCollapsed(id)); syncFoldBtn(); };
+  // 双击：独占该面板（其余折叠），再双击还原
+  head.ondblclick = (e) => {
+    e.preventDefault();
+    const wasFocus = p.classList.contains("focus");
+    PANELS.forEach(x => document.getElementById(x).classList.remove("focus"));
+    if (wasFocus) {
+      PANELS.forEach(x => setCollapsed(x, false));
+    } else {
+      p.classList.add("focus");
+      PANELS.filter(x => x !== id).forEach(x => setCollapsed(x, true));
+      setCollapsed(id, false);
+    }
+    syncFoldBtn();
+  };
+});
+if ($("#foldAll")) {
+  $("#foldAll").onclick = () => {
+    const all = PANELS.every(isCollapsed);
+    PANELS.forEach(x => setCollapsed(x, !all));
+    syncFoldBtn();
+  };
+}
+syncFoldBtn();
+
+function setDirLabel() {
+  $("#dirLabel").textContent = dir || "未选择（默认程序目录）";
+  $("#dirBtn").title = dir || "选择工作文件夹";
+}
+setDirLabel();
+
+/* ---------- 气泡 ---------- */
+function bubble(role, text, isErr) {
+  const el = document.createElement("div");
+  el.className = "msg " + role + (isErr ? " err" : "");
+  el.innerHTML = imgHtml(text);
+  $("#chat").appendChild(el);
+  $("#chat").scrollTop = $("#chat").scrollHeight;
+  return el;
+}
+function scrollChat() { const c = $("#chat"); c.scrollTop = c.scrollHeight; }
+
+/* ---------- 右侧：步骤 ---------- */
+function stepBlock(s, i) {
+  const st = s.ok ? "<span class='ok'>✅ 成功</span>" : "<span class='fail'>❌ 失败</span>";
+  const tm = s.elapsed_s != null ? "<span class='tm'>" + s.elapsed_s + "s</span>" : "";
+  const cb = document.createElement("div");
+  cb.className = "step-block";
+  let title, body;
+  if (s.type === "tool") {
+    title = "第 " + (i + 1) + " 步 · 工具 " + esc(s.name) + "() " + st + tm;
+    body = "<pre class='step-code'>" + esc(JSON.stringify(s.args, null, 2)) + "</pre>";
+  } else {
+    title = "第 " + (i + 1) + " 步 · Python " + st + tm;
+    body = "<pre class='step-code'>" + esc(s.code) + "</pre>";
+  }
+  cb.innerHTML = "<div class='step-head'>" + title + "</div>" + body;
+  cb.querySelector(".step-head").onclick = () => cb.classList.toggle("folded");
+  return cb;
+}
+
+function renderSteps(steps) {
+  const codeEl = $("#codePanel"), outEl = $("#outPanel");
+  codeEl.innerHTML = ""; outEl.innerHTML = "";
+  if (!steps || !steps.length) {
+    codeEl.innerHTML = '<div class="panel-empty">暂无代码，发送问题后这里显示每一步的代码或工具调用</div>';
+    outEl.innerHTML = '<div class="panel-empty">暂无结果，执行输出与图表会显示在这里</div>';
+    $("#codeCnt").textContent = ""; $("#outCnt").textContent = "";
+    return;
+  }
+  $("#codeCnt").textContent = steps.length + " 步";
+  $("#outCnt").textContent = steps.length + " 条输出";
+  steps.forEach((s, i) => {
+    codeEl.appendChild(stepBlock(s, i));
+    const ob = document.createElement("div");
+    ob.className = "step-block";
+    const st = s.ok ? "<span class='ok'>✅</span>" : "<span class='fail'>❌</span>";
+    const errTag = s.type === "code" && s.exit_code != null ? " <span class='tm'>退出码 " + esc(s.exit_code) + "</span>" : "";
+    ob.innerHTML = "<div class='step-head'>第 " + (i + 1) + " 步输出 " + st + errTag + "</div>" +
+                   "<pre class='step-out'>" + imgHtml(s.output) + "</pre>";
+    ob.querySelector(".step-head").onclick = () => ob.classList.toggle("folded");
+    outEl.appendChild(ob);
+  });
+  outEl.scrollTop = outEl.scrollHeight;
+}
+
+/* ---------- 右侧：流程时间线 ---------- */
+const PHASE_META = {
+  plan:     { icon:"◆", label:"规划" },
+  execute:  { icon:"▶", label:"执行" },
+  reflect:  { icon:"◈", label:"反思" },
+  replan:   { icon:"↻", label:"再规划" },
+  execute2: { icon:"▶", label:"再执行" },
+  verify:   { icon:"✓", label:"验证" },
+  report:   { icon:"✎", label:"结果输出" }
+};
+const flowState = { order: [], phases: {}, plan: null, reflect: null, verify: null };
+
+function resetFlow() {
+  flowState.order = []; flowState.phases = {};
+  flowState.plan = flowState.reflect = flowState.verify = null;
+  $("#flowPanel").innerHTML =
+    '<div class="panel-empty">发送问题后，这里显示「规划 → 执行 → 反思 → 再规划 → 验证 → 输出」的实时进度</div>';
+  $("#flowCnt").textContent = "待开始";
+}
+
+function ensurePhase(key) {
+  if (!flowState.phases[key]) {
+    flowState.order.push(key);
+    flowState.phases[key] = { key, status: "wait", detail: null };
+  }
+  return flowState.phases[key];
+}
+
+function phaseExtra(key) {
+  if (key === "plan" && flowState.plan) {
+    const p = flowState.plan, steps = p.steps || [];
+    let html = "<div class='flow-extra'>";
+    if (p.goal) html += "<div><b>目标：</b>" + esc(p.goal) + "</div>";
+    if (steps.length) {
+      html += "<ol>" + steps.map(s =>
+        "<li>" + esc(s.goal || "") + (s.how ? " <span class='tag mut'>" + esc(s.how) + "</span>" : "") + "</li>"
+      ).join("") + "</ol>";
+    }
+    if (p.success_criteria && p.success_criteria.length)
+      html += "<div style='margin-top:5px'><b>成功标准：</b>" + p.success_criteria.map(esc).join("；") + "</div>";
+    if (p.risks && p.risks.length)
+      html += "<div style='margin-top:5px'><b>预判风险：</b>" + p.risks.map(esc).join("；") + "</div>";
+    return html + "</div>";
+  }
+  if (key === "reflect" && flowState.reflect) {
+    const r = flowState.reflect, issues = r.issues || [];
+    let html = "<div class='flow-extra'>";
+    html += "<span class='tag " + (r.sufficient ? "ok" : "warn") + "'>" +
+            (r.sufficient ? "证据充分" : "需要补充") + "</span> ";
+    if (r.verdict) html += esc(r.verdict);
+    if (issues.length) {
+      html += "<ul>" + issues.map(it =>
+        "<li><span class='tag warn'>" + esc(it.type || "问题") + "</span> " + esc(it.detail || "") + "</li>"
+      ).join("") + "</ul>";
+    }
+    if ((r.next_steps || []).length) {
+      html += "<div style='margin-top:4px'><b>补充步骤：</b></div><ol>" +
+              r.next_steps.map(s => "<li>" + esc(s.goal || JSON.stringify(s)) + "</li>").join("") + "</ol>";
+    }
+    return html + "</div>";
+  }
+  if (key === "verify" && flowState.verify) {
+    const v = flowState.verify, checks = v.checks || [];
+    let html = "<div class='flow-extra'>";
+    html += "<span class='tag " + (v.verdict === "pass" ? "ok" : "fail") + "'>" +
+            (v.verdict === "pass" ? "校验通过" : "需要修正") + "</span> ";
+    if (v.number_consistency) html += esc(v.number_consistency);
+    if (checks.length) {
+      html += "<ul>" + checks.map(c =>
+        "<li><span class='tag " + (c.status === "pass" ? "ok" : (c.status === "fail" ? "fail" : "mut")) + "'>" +
+        esc(c.status || "?") + "</span> " + esc(c.claim || "") +
+        (c.evidence ? " <span style='color:var(--sub)'>（" + esc(c.evidence) + "）</span>" : "") + "</li>"
+      ).join("") + "</ul>";
+    }
+    if ((v.overclaim || []).length)
+      html += "<div style='margin-top:4px'><b>表述过强：</b>" + v.overclaim.map(esc).join("；") + "</div>";
+    if (v.note) html += "<div style='margin-top:4px'><b>说明：</b>" + esc(v.note) + "</div>";
+    return html + "</div>";
+  }
+  return "";
+}
+
+function renderFlow() {
+  const box = $("#flowPanel");
+  if (!flowState.order.length) return;
+  box.innerHTML = "";
+  let done = 0;
+  for (const key of flowState.order) {
+    const ph = flowState.phases[key];
+    const meta = PHASE_META[key] || { icon:"•", label:key };
+    if (ph.status === "done") done++;
+    const row = document.createElement("div");
+    row.className = "flow-phase " + (ph.status === "done" ? "done" : (ph.status === "start" ? "active" : ""));
+    const icon = ph.status === "done" ? "✓" : (ph.status === "start" ? meta.icon : "·");
+    row.innerHTML = "<div class='flow-dot'>" + icon + "</div>" +
+      "<div class='flow-body'><div class='flow-title'>" + esc(meta.label) +
+      (ph.status === "start" ? " <span class='tag'>进行中</span>" : "") + "</div>" +
+      (ph.detail ? "<div class='flow-detail'>" + esc(ph.detail) + "</div>" : "") +
+      phaseExtra(key) + "</div>";
+    box.appendChild(row);
+  }
+  $("#flowCnt").textContent = done + "/" + flowState.order.length + " 阶段完成";
+}
+
+function handleEvent(ev) {
+  switch (ev.type) {
+    case "phase": {
+      const ph = ensurePhase(ev.phase);
+      ph.status = ev.status === "start" ? "start" : "done";
+      if (ev.detail) ph.detail = ev.detail;
+      renderFlow();
+      break;
+    }
+    case "plan":
+      flowState.plan = ev.plan || null;
+      renderFlow();
+      break;
+    case "reflect":
+      flowState.reflect = ev.reflect || null;
+      renderFlow();
+      break;
+    case "verify":
+      flowState.verify = ev.verify || null;
+      renderFlow();
+      break;
+    case "step":
+      stepList.push(ev.step);
+      renderSteps(stepList);
+      break;
+  }
+}
+
+/* ---------- 流式发送 ---------- */
+let stepList = [];
+
+async function send() {
+  const text = $("#input").value.trim();
+  if (!text || busy) return;
+  busy = true; $("#send").disabled = true; $("#stop").hidden = false;
+  $("#input").value = ""; $("#input").style.height = "auto";
+  $("#chat").querySelector(".hint")?.remove();
+  bubble("user", text);
+
+  const pending = document.createElement("div");
+  pending.className = "msg assistant caret";
+  pending.textContent = "思考中…（规划阶段）";
+  $("#chat").appendChild(pending);
+  scrollChat();
+
+  stepList = [];
+  resetFlow();
+  renderSteps(null);
+
+  const ctl = new AbortController();
+  abortCtl = ctl;
+  let acc = "", gotDelta = false, final = null, errMsg = null;
+
+  try {
+    const resp = await fetch("/api/chat/stream", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session: sid, dir: dir || undefined, message: text }),
+      signal: ctl.signal
+    });
+    if (!resp.ok) {
+      let m = "HTTP " + resp.status;
+      try { const j = await resp.json(); m = j.error || m; } catch (e) {}
+      throw new Error(m);
+    }
+    const reader = resp.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let idx;
+      while ((idx = buf.indexOf("\n\n")) >= 0) {
+        const chunk = buf.slice(0, idx); buf = buf.slice(idx + 2);
+        for (const line of chunk.split("\n")) {
+          if (!line.startsWith("data:")) continue;
+          let ev;
+          try { ev = JSON.parse(line.slice(5).trim()); } catch (e) { continue; }
+          if (ev.type === "delta") {
+            acc += ev.text || "";
+            if (!gotDelta) { gotDelta = true; pending.textContent = ""; }
+            pending.innerHTML = imgHtml(acc);
+            scrollChat();
+          } else if (ev.type === "done") {
+            final = ev;
+          } else if (ev.type === "error") {
+            errMsg = ev.message;
+          } else {
+            handleEvent(ev);
+          }
+        }
+      }
+    }
+  } catch (e) {
+    errMsg = e.name === "AbortError" ? "已中断（可重新发送）" : e.message;
+  } finally {
+    busy = false; $("#send").disabled = false; $("#stop").hidden = true;
+    abortCtl = null; $("#input").focus();
+  }
+
+  const reply = (final && final.reply) || acc || "";
+  if (final) {
+    if (final.steps && final.steps.length) { stepList = final.steps; renderSteps(stepList); }
+    if (final.meta && final.meta.flow) {
+      // 若流式事件缺失（例如服务端回退），用最终 meta.flow 补齐流程面板
+      const fl = final.meta.flow;
+      if (!flowState.order.length) {
+        if (fl.plan) { ensurePhase("plan").status = "done"; flowState.plan = fl.plan; }
+        if (fl.execution && fl.execution.length) ensurePhase("execute").status = "done";
+        if (fl.reflect) { ensurePhase("reflect").status = "done"; flowState.reflect = fl.reflect; }
+        if (fl.second_execution) ensurePhase("execute2").status = "done";
+        if (fl.verify) { ensurePhase("verify").status = "done"; flowState.verify = fl.verify; }
+        renderFlow();
+      }
+    }
+    if (final.meta) {
+      $("#codeCnt").textContent = (final.steps || []).length + " 步 · " +
+        (final.meta.elapsed_ms / 1000).toFixed(1) + "s · " + final.meta.calls + " 次模型调用";
+    }
+  }
+
+  pending.classList.remove("caret");
+  if (errMsg) {
+    pending.className = "msg assistant err";
+    pending.innerHTML = imgHtml("❌ " + errMsg);
+  } else if (reply) {
+    pending.className = "msg assistant" + (final && final.error ? " err" : "");
+    pending.innerHTML = imgHtml(reply);
+  } else if (!gotDelta) {
+    pending.className = "msg assistant";
+    pending.innerHTML = imgHtml("（模型未返回文本结果，请检查模型服务或重试）");
+  }
+  scrollChat();
+}
+
+$("#send").onclick = send;
+$("#stop").onclick = () => { if (abortCtl) abortCtl.abort(); };
+$("#input").addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
+});
+$("#input").addEventListener("input", e => {
+  const t = e.target; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 150) + "px";
+});
+
+$("#newBtn").onclick = async () => {
+  if (busy) {
+    if (!confirm("当前请求仍在处理中，确定要中断并新建对话吗？")) return;
+    if (abortCtl) abortCtl.abort();
+  }
+  try {
+    await api("/api/reset", { method: "POST", headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ session: sid }) });
+  } catch (e) { /* 后端未就绪时忽略 */ }
+  sid = newSid();
+  localStorage.setItem("finagent_sid", sid);
+  $("#chat").innerHTML = '<div class="hint">选择一个工作文件夹，然后用自然语言提问。<br>' +
+    '示例：<code>读取 sample_data/sales.csv，对 revenue 做描述统计并画时序图</code><br>' +
+    '右侧会实时显示<b>分析流程</b>、每一步的<b>代码/工具调用</b>与<b>运行结果</b>。</div>';
+  renderSteps(null); resetFlow();
+  $("#input").value = ""; $("#input").focus();
+};
+
+async function restore() {
+  try {
+    const h = await api("/api/history?session=" + encodeURIComponent(sid));
+    const list = h.messages || [];
+    if (list.length) {
+      $("#chat").querySelector(".hint")?.remove();
+      for (const m of list) bubble(m.role === "user" ? "user" : "assistant", m.content || "");
+      const last = list[list.length - 1];
+      if (last && last.steps && last.steps.length) { stepList = last.steps; renderSteps(last.steps); }
+    }
+  } catch (e) { /* 后端未就绪时忽略 */ }
+}
+
+/* ---------- 文件夹选择 ---------- */
+async function loadDirs(p) {
+  const d = await api("/api/dirs?path=" + encodeURIComponent(p || ""));
+  browsePath = d.path;
+  $("#pathInput").value = d.path;
+  const list = $("#dirList");
+  list.innerHTML = "";
+  const parent = d.parent || "";
+  for (const name of d.dirs) {
+    const item = document.createElement("div");
+    item.className = "dir";
+    item.textContent = "📁 " + name;
+    // 统一用「反斜杠/斜杠二选一」的绝对拼接，避免 D:\data 被拼成 D:\data/a 这种混合分隔符
+    item.onclick = () => {
+      const sep = d.path && !/[\\/]$/.test(d.path) ? (d.path.includes("\\") ? "\\" : "/") : "";
+      loadDirs(d.path + sep + name).catch(e => alert(e.message));
+    };
+    list.appendChild(item);
+  }
+  if (!d.dirs.length) list.innerHTML = "<div class='dir' style='color:#a89c87'>（无子文件夹）</div>";
+  $("#upBtn").onclick = () => loadDirs(parent).catch(e => alert(e.message));
+}
+
+$("#dirBtn").onclick = () => { $("#dirModal").classList.remove("hidden"); loadDirs(dir).catch(e => alert(e.message)); };
+$("#dirCancel").onclick = () => $("#dirModal").classList.add("hidden");
+$("#goBtn").onclick = () => loadDirs($("#pathInput").value.trim()).catch(e => alert(e.message));
+$("#pathInput").addEventListener("keydown", e => { if (e.key === "Enter") $("#goBtn").click(); });
+$("#dirOk").onclick = () => {
+  dir = browsePath;
+  localStorage.setItem("finagent_dir", dir);
+  setDirLabel();
+  $("#dirModal").classList.add("hidden");
+};
+
+/* ---------- 模型设置 ---------- */
+let cfg = null;
+
+async function refreshHeader() {
+  try {
+    cfg = await api("/api/config");
+    // 右上角不再放模型下拉框（切换模型统一在 ⚙ 设置里完成），仅把当前模型写进提示
+    $("#cfgBtn").title = "模型设置（当前：" + (cfg.model || "未配置") + "）";
+  } catch (e) { /* 后端未就绪时忽略 */ }
+}
+
+function checkedModels() {
+  return [...$("#modelList").querySelectorAll("input:checked")].map(i => i.value);
+}
+
+function syncActive(preferred) {
+  const sel = $("#activeModel");
+  const cur = preferred || sel.value;
+  const names = checkedModels();
+  sel.innerHTML = names.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
+  if (names.includes(cur)) sel.value = cur;
+}
+
+function renderModels(names, selected, active) {
+  const list = $("#modelList");
+  list.innerHTML = "";
+  for (const name of names) {
+    const row = document.createElement("label");
+    row.className = "mrow";
+    const cb = document.createElement("input");
+    cb.type = "checkbox"; cb.value = name; cb.checked = selected.includes(name);
+    cb.onchange = () => syncActive();
+    row.appendChild(cb);
+    row.appendChild(document.createTextNode(name));
+    list.appendChild(row);
+  }
+  syncActive(active);
+}
+
+function toggleKey() {
+  const online = $("#provider").value === "online";
+  $("#localFields").style.display = online ? "none" : "flex";
+  $("#onlineModelRow").style.display = online ? "flex" : "none";
+  $("#keyRow").style.display = online ? "flex" : "none";
+  $("#keyHintRow").style.display = online ? "flex" : "none";
+}
+
+let clearKeyFlag = false;
+
+async function openCfg() {
+  clearKeyFlag = false;
+  const c = await api("/api/config");
+  $("#provider").value = c.provider;
+  $("#model").value = c.model;
+  $("#apiBase").value = c.api_base;
+  $("#apiKey").value = "";                                  // 永远不回填明文密钥
+  $("#apiKey").placeholder = c.has_api_key
+    ? ("已保存（" + (c.api_key_hint || "") + "），留空则保持不变")
+    : "sk-...（未设置）";
+  $("#keyHint").textContent = c.has_api_key ? ("当前已保存：" + (c.api_key_hint || "****")) : "未设置密钥";
+  $("#temperature").value = c.temperature ?? 0.2;
+  const selected = (c.models && c.models.length ? c.models : [c.model]).filter(Boolean);
+  let listed = [];
+  try { listed = await api("/api/models"); } catch (e) { /* Ollama 未启动 */ }
+  renderModels([...new Set([...selected, ...listed])], selected, c.model);
+  toggleKey();
+  $("#cfgModal").classList.remove("hidden");
+}
+
+$("#cfgBtn").onclick = () => openCfg().catch(e => alert(e.message));
+$("#cfgCancel").onclick = () => $("#cfgModal").classList.add("hidden");
+$("#clearKey").onclick = () => {
+  clearKeyFlag = true;
+  $("#apiKey").value = "";
+  $("#keyHint").textContent = "保存后将清除已存储的密钥";
+};
+$("#provider").onchange = () => {
+  const local = $("#provider").value === "ollama";
+  $("#apiBase").value = local ? "http://localhost:11434" : "";
+  $("#apiBase").placeholder = local ? "http://localhost:11434" : "https://api.deepseek.com";
+  toggleKey();
+};
+$("#addModel").onclick = () => {
+  const name = $("#newModel").value.trim();
+  if (!name) return;
+  const names = [...$("#modelList").querySelectorAll("input")].map(i => i.value);
+  if (!names.includes(name)) {
+    renderModels([...names, name], [...checkedModels(), name], name);
+  }
+  $("#newModel").value = "";
+};
+$("#cfgSave").onclick = async () => {
+  const provider = $("#provider").value;
+  const payload = {
+    provider,
+    api_base: $("#apiBase").value.trim(),
+    temperature: Number($("#temperature").value || 0.2)
+  };
+  const typedKey = $("#apiKey").value.trim();
+  if (clearKeyFlag) payload.clear_api_key = true;
+  else if (typedKey) payload.api_key = typedKey;      // 留空 = 不修改
+  if (provider === "ollama") {
+    const models = checkedModels();
+    if (!models.length) return alert("请至少勾选一个本地模型");
+    payload.models = models;
+    payload.model = $("#activeModel").value || models[0];
+  } else {
+    const m = $("#model").value.trim();
+    if (!m) return alert("请填写在线模型名，如 deepseek-chat");
+    payload.model = m;
+  }
+  try {
+    await api("/api/config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    $("#cfgModal").classList.add("hidden");
+    await refreshHeader();
+  } catch (e) { alert(e.message); }
+};
+
+refreshHeader();
+restore();
+</script>
+</body>
+</html>
