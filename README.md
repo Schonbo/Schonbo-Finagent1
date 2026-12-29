@@ -216,7 +216,7 @@ finagent/
 `test_development/test_sample_data/` 下的数据都由 `generate.py` 按明确的数据生成过程产生（固定随机种子，结果可复现），
 因此每道题的标准答案是**已知的**，不是事后从数据里猜的。
 
-`sample_data/QA.md` 里有 30 道从易到难的题目（L1 基础 → L6 高级）；`sample_data/QA2.md`
+`QA.md` 里有 30 道从易到难的题目（L1 基础 → L6 高级）；`QA2.md`
 再补 70 道（Q31–Q100，L1–L9），覆盖同一工具箱的其余能力：编码/分隔符自适应、收益率口径对账、
 数据变换、ACF/PACF 与 ARIMA、协整方向性、VAR 零阶、HAC/CUSUM、Probit 与边际效应、
 GARCH 预测与风险口径、面板与季节分解，以及一批**错误处理与误用陷阱**（非法参数、非平稳直接 VAR、
