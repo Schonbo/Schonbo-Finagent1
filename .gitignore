@@ -1,0 +1,8 @@
+# .gitignore —— 防止把本机密钥与运行产物提交出去
+config.json
+config.json.tmp
+__pycache__/
+*.pyc
+outputs/
+*.log
+.tmp/
