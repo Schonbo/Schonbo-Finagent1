@@ -65,7 +65,7 @@ copy config.example.json config.json
 | `model` | 模型名，如 `deepseek-chat`；Ollama 用本地模型名，如 `qwen2.5:14b` |
 | `api_base` | 在线 API 填服务地址；Ollama 填 `http://localhost:11434` |
 | `api_key` | 在线 API 的密钥；Ollama 留空即可 |
-| `temperature` | 0~2，分析类任务建议 0~0.3（越低越稳定） |
+| `temperature` | 0.2，分析类任务建议 0~0.3（越低越稳定） |
 | `models` | 仅 Ollama 用：可勾选的本地模型列表 |
 
 > **也可以完全不手动改文件**：启动后点右上角 ⚙，在界面里填，保存即写入 `config.json`。
